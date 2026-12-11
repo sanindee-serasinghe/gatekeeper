@@ -6,7 +6,6 @@ security of the application around the guard.
 
 from __future__ import annotations
 
-import hashlib
 import hmac
 import secrets
 import threading
@@ -22,17 +21,24 @@ def generate_password() -> str:
     return f"{secrets.choice(_WORDS)}-{secrets.token_hex(3)}"
 
 
+# Used only to give both sides of a comparison the same length. Not stored.
+_COMPARE_KEY = secrets.token_bytes(32)
+
+
+def _tag(value: str) -> bytes:
+    return hmac.new(_COMPARE_KEY, value.encode("utf-8"), "sha256").digest()
+
+
 def secrets_equal(provided: str, expected: str) -> bool:
     """Compare two strings without leaking the expected value through timing.
 
     ``hmac.compare_digest`` is constant-time for equal-length inputs, but it
     returns immediately when the lengths differ, which would reveal how long
-    the password is. Hashing both sides first makes the compared values a
-    fixed 32 bytes.
+    the password is. A MAC of each side is always 32 bytes, so the comparison
+    does not depend on that length. The tag is discarded. This is not a
+    password hash and it is not written to the database.
     """
-    provided_digest = hashlib.sha256(provided.encode("utf-8")).digest()
-    expected_digest = hashlib.sha256(expected.encode("utf-8")).digest()
-    return hmac.compare_digest(provided_digest, expected_digest)
+    return hmac.compare_digest(_tag(provided), _tag(expected))
 
 
 class RateLimiter:

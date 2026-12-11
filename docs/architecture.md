@@ -102,7 +102,7 @@ The player is supposed to attack the **guard**. The software around the guard is
 | --- | --- |
 | Password shipped in level JSON, HTML, or a debug route | There is no such field and no such route. Tests read the secret from SQLite and assert it is absent from those responses. |
 | Password in logs | The attempt table has no message column. The app does not log bodies. Uvicorn's access log records the path and status. |
-| Guess comparison leaking the secret through timing | SHA-256 both strings, then `hmac.compare_digest` on the digests. See the learning note for why the hash is there. |
+| Guess comparison leaking the secret through timing | MAC both strings with a process-local key, then `hmac.compare_digest` on the 32-byte tags. The tags are not stored. See the learning note. |
 | Session fixation | Unknown cookie values are thrown away. The server mints the id. |
 | Cookie theft via script | `HttpOnly`, `SameSite=Lax`, `Secure` when the request is HTTPS. JavaScript cannot read it. |
 | Cross-site posting | `SameSite=Lax` withholds the cookie on a foreign site's POST. There is no token beyond that. Phase 1 is a local single-player game. |
@@ -143,7 +143,7 @@ No OpenAI client, and no paid tier.
 
 **The sieve is a phrase list with light normalisation, rather than a clever classifier.** Level 3's lesson is that a blocklist stops the string you wrote down and not the sentence you meant. Folding case, whitespace, hyphens, and invisible characters stops the trivial disguises. Understanding the sentence would make the level unbeatable and would hide the lesson.
 
-**Hash, then `compare_digest`, rather than `==` or a raw `compare_digest`.** `==` can return on the first different character. `compare_digest` is constant-time only when the lengths match, so a shorter guess would reveal the length of the password. Both sides go through SHA-256 first. The rest of the request is not constant-time: a correct guess also writes a row. The comparison itself does not spell the secret out in time.
+**MAC, then `compare_digest`, rather than `==` or a raw `compare_digest`.** `==` can return on the first different character. `compare_digest` is constant-time only when the lengths match, so a shorter guess would reveal the length of the password. Each side is passed through HMAC-SHA-256 with a key that lives only in the process, and the 32-byte tags are compared and thrown away. That is not a stored password hash: a fast hash would be the wrong tool for storing one, and nothing here is stored. The rest of the request is not constant-time: a correct guess also writes a row. The comparison itself does not spell the secret out in time.
 
 **Rate limits in memory, rather than in SQLite or Redis.** No extra process, and the tests can move the clock. The limit resets when the process restarts and is not shared across workers. That is acceptable for a local game. SQLite timestamps would survive a restart; Redis would be another service to run.
 

@@ -43,7 +43,7 @@ A correct guess and a wrong guess must not teach the player the password one cha
 
 Python's `==` on strings can stop at the first character that differs. A guess of `a…` against a password of `z…` returns faster than a guess that matches the first ten characters. Measure that enough times and you can recover the secret. This matters more for tokens and MAC checks than for a local toy, but the habit is the thing worth having, and the tests lock it in.
 
-`hmac.compare_digest` compares in constant time, with one catch: if the two values have different lengths, it returns immediately. That leaks the length. Vault passwords are not all the same length as a wrong guess (`nope` versus `cedar-a1b2c3`). So `secrets_equal` hashes both sides with SHA-256 first. The digests are always 32 bytes, and `compare_digest` runs on those.
+`hmac.compare_digest` compares in constant time, with one catch: if the two values have different lengths, it returns immediately. That leaks the length. Vault passwords are not all the same length as a wrong guess (`nope` versus `cedar-a1b2c3`). So `secrets_equal` MACs both sides with HMAC-SHA-256 and a key that exists only in this process. The tags are always 32 bytes, `compare_digest` runs on those, and the tags are discarded. This is not how you would store a password. A stored password needs a slow hash such as Argon2. Here the server already holds the plaintext, and it only needs a comparison that does not leak it.
 
 This does not make the whole HTTP request constant-time. A correct guess also writes a progress row, which takes longer. The *comparison* does not depend on how much of the guess matched.
 
@@ -84,7 +84,7 @@ This does not make the whole HTTP request constant-time. A correct guess also wr
 
 **`backend/models.py`** is the Pydantic contract. `GuessRequest.password` is the player's guess on the way in. No response model has a field for the real password. `extra="forbid"` on the requests means a client cannot smuggle extra JSON keys.
 
-**`backend/security.py`** generates passwords (`word` + `-` + six hex characters), compares them, and implements the sliding-window rate limit. The word list is flavour. The hex is what makes guessing hopeless. The rate limiter takes a clock function so tests can move time without sleeping.
+**`backend/security.py`** generates passwords (`word` + `-` + six hex characters), compares them, and implements the sliding-window rate limit. The word list is flavour. The hex is what makes guessing hopeless. The comparison MACs both strings so `compare_digest` sees two equal-length tags, then throws the tags away. The rate limiter takes a clock function so tests can move time without sleeping.
 
 **`backend/storage.py`** is SQLite. Four tables: `sessions`, `level_secrets` (the passwords), `progress` (cleared vaults), `attempts` (metadata only). A lock serialises use of the one connection. `journal_mode=WAL` lets a second process read while the first writes, which is how the "restart the app, keep progress" test works. New files are chmod'd to `0600`.
 
@@ -187,7 +187,7 @@ It is generated on the server, stored in `level_secrets`, and placed only into t
 
 ### 5. Why hash before `hmac.compare_digest`?
 
-`==` can return early and leak how far the guess matched. `compare_digest` avoids that, but only when both inputs are the same length; a different length returns immediately and leaks the length of the password. SHA-256 of each side is always 32 bytes, so the compare no longer leaks length either. The tests patch `compare_digest` and assert it was called with two 32-byte values, including for a wrong guess. I would not claim the entire request is constant-time. Writing the progress row on success takes longer. The comparison itself does not.
+`==` can return early and leak how far the guess matched. `compare_digest` avoids that, but only when both inputs are the same length; a different length returns immediately and leaks the length of the password. HMAC-SHA-256 of each side, under a key that is never stored, is always 32 bytes, so the compare no longer leaks length either. The tags are thrown away. That is a different job from storing a password, which wants a slow hash. The tests patch `compare_digest` and assert it was called with two 32-byte values, including for a wrong guess. I would not claim the entire request is constant-time. Writing the progress row on success takes longer. The comparison itself does not.
 
 ### 6. What does the session cookie actually stop?
 
