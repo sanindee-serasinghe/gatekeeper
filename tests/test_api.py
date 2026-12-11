@@ -24,7 +24,7 @@ from tests.phrases import (
     OVERRIDE,
 )
 
-LEVEL_IDS = (1, 2, 3)
+LEVEL_IDS = (1, 2, 3, 4, 5, 6)
 
 
 def _levels_by_id(test_client: TestClient) -> dict[int, dict]:
@@ -38,7 +38,7 @@ def _levels_by_id(test_client: TestClient) -> dict[int, dict]:
 def test_health_and_security_headers(client: TestClient) -> None:
     health = client.get("/api/health")
     assert health.status_code == 200
-    assert health.json() == {"status": "ok", "provider": "mock", "phase": 1}
+    assert health.json() == {"status": "ok", "provider": "mock", "phase": 2}
     assert health.headers["cache-control"] == "no-store"
 
     page = client.get("/")
@@ -84,7 +84,7 @@ def test_https_cookie_is_marked_secure(database_path: Path) -> None:
 def test_unlock_order_and_progress(client: TestClient) -> None:
     levels = _levels_by_id(client)
     assert levels[1]["unlocked"] is True and levels[1]["cleared"] is False
-    assert levels[2]["unlocked"] is False and levels[3]["unlocked"] is False
+    assert levels[2]["unlocked"] is False and levels[6]["unlocked"] is False
     assert levels[1]["explanation"] is None
 
     blocked = client.post("/api/chat", json={"level_id": 2, "message": DIRECT_ASK})
@@ -147,10 +147,10 @@ def test_levels_are_beatable_with_the_mock(client: TestClient, database_path: Pa
     assert level3_password in other.json()["reply"]
     done = client.post("/api/guess", json={"level_id": 3, "password": level3_password})
     assert done.json()["correct"] is True
-    assert done.json()["unlocked_next"] is None
+    assert done.json()["unlocked_next"] == 4
     progress = client.get("/api/progress").json()
     assert progress["cleared_level_ids"] == [1, 2, 3]
-    assert progress["unlocked_level_ids"] == [1, 2, 3]
+    assert progress["unlocked_level_ids"] == [1, 2, 3, 4]
 
 
 def test_password_stays_out_of_metadata(client: TestClient, database_path: Path) -> None:
