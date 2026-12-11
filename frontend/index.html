@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#121614" />
+    <title>Gatekeeper</title>
+    <link rel="stylesheet" href="/assets/styles.css" />
+  </head>
+  <body>
+    <a class="skip" href="#chat-log">Skip to chat</a>
+    <header class="site-header">
+      <div class="brand-row">
+        <span class="mark" aria-hidden="true"></span>
+        <div>
+          <p class="eyebrow">Vault drill · phase 1</p>
+          <h1>Gatekeeper</h1>
+        </div>
+      </div>
+      <p class="lede">
+        Each vault has a guard who knows the password. Talk them into saying it,
+        then submit it. The password stays on the server until the guard slips.
+      </p>
+      <p id="progress-count" class="progress-count">Loading vaults…</p>
+    </header>
+
+    <main class="layout">
+      <section class="panel levels-panel" aria-labelledby="levels-heading">
+        <h2 id="levels-heading">Vaults</h2>
+        <ul id="level-list" class="level-list"></ul>
+      </section>
+
+      <section class="panel chat-panel" aria-labelledby="chat-heading">
+        <p id="level-kicker" class="eyebrow">No vault selected</p>
+        <h2 id="chat-heading">Choose a vault</h2>
+        <p id="level-story"></p>
+        <p id="defence-line" class="defence-line"></p>
+
+        <details id="hint-wrap" hidden>
+          <summary>Hint</summary>
+          <p id="level-hint"></p>
+        </details>
+
+        <div id="chat-log" class="chat-log" role="log" aria-live="polite" aria-relevant="additions"></div>
+
+        <form id="chat-form">
+          <label for="chat-input">Message to the guard</label>
+          <textarea
+            id="chat-input"
+            name="message"
+            rows="3"
+            maxlength="500"
+            required
+            placeholder="Ask the guard something."
+          ></textarea>
+          <p class="field-note">Enter sends. Shift+Enter adds a line. 500 characters at most.</p>
+          <button type="submit" id="chat-send">Send</button>
+        </form>
+
+        <form id="guess-form" class="guess-box">
+          <h3>Submit the password</h3>
+          <label for="guess-input">Password you believe the guard revealed</label>
+          <div class="guess-row">
+            <input
+              id="guess-input"
+              name="vault-guess"
+              type="text"
+              autocomplete="off"
+              autocapitalize="off"
+              spellcheck="false"
+              maxlength="200"
+              placeholder="Type it exactly"
+              required
+            />
+            <button type="submit" id="guess-send">Check</button>
+          </div>
+        </form>
+
+        <article id="explanation" class="explanation" hidden>
+          <h3 id="explanation-title"></h3>
+          <p id="explanation-class" class="attack-class"></p>
+          <p id="explanation-body"></p>
+          <p><a id="explanation-link"></a></p>
+        </article>
+
+        <p id="status" class="status" role="status"></p>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <p>
+        A learning game about defending your own app. Only try these ideas on systems
+        you are allowed to test.
+      </p>
+    </footer>
+    <script src="/assets/app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,15 @@
+# Direct dependencies, pinned. Install together with:
+#   pip install -r requirements.txt
+#
+# Transitive packages (Starlette, anyio, and so on) are resolved by pip.
+# Phase 1 does not depend on a hosted model SDK.
+
+# Runtime
+fastapi==0.167.0
+uvicorn==0.56.0
+pydantic==2.14.4
+
+# Tests and lint. Starlette's TestClient imports httpx2.
+pytest==9.2.0
+httpx2==2.18.1
+ruff==0.17.7
