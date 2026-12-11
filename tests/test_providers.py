@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import urllib.error
+from urllib.parse import urlparse
 
 import pytest
 
@@ -56,7 +57,7 @@ def test_gemini_sends_the_key_as_a_header_and_parses_text(monkeypatch: pytest.Mo
 def test_groq_parses_a_chat_completion(monkeypatch: pytest.MonkeyPatch) -> None:
     def fake_urlopen(request, timeout):  # type: ignore[no-untyped-def]
         assert request.get_header("Authorization") == "Bearer local-test"
-        assert "api.groq.com" in request.full_url
+        assert urlparse(request.full_url).hostname == "api.groq.com"
         return _Body({"choices": [{"message": {"content": "Evening."}}]})
 
     monkeypatch.setattr("backend.guard.http_client.urllib.request.urlopen", fake_urlopen)
