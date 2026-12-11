@@ -63,6 +63,13 @@ class Settings(BaseModel):
     guess_rate_window_seconds: float = Field(default=60.0, gt=0)
     max_message_length: int = Field(default=500, ge=1, le=8000)
     session_cookie_name: str = "gk_session"
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-3.5-flash-lite"
+    groq_api_key: str = ""
+    groq_model: str = "qwen/qwen3.8-27b"
+    ollama_base_url: str = "http://127.0.0.1:11434"
+    ollama_model: str = "llama3.2"
+    llm_timeout_seconds: float = Field(default=20.0, gt=0, le=120)
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -86,9 +93,22 @@ class Settings(BaseModel):
         float_fields = {
             "CHAT_RATE_WINDOW_SECONDS": "chat_rate_window_seconds",
             "GUESS_RATE_WINDOW_SECONDS": "guess_rate_window_seconds",
+            "LLM_TIMEOUT_SECONDS": "llm_timeout_seconds",
         }
         for env_name, field_name in float_fields.items():
             value = _optional_float(env_name)
             if value is not None:
                 kwargs[field_name] = value
+        text_fields = {
+            "GEMINI_API_KEY": "gemini_api_key",
+            "GEMINI_MODEL": "gemini_model",
+            "GROQ_API_KEY": "groq_api_key",
+            "GROQ_MODEL": "groq_model",
+            "OLLAMA_BASE_URL": "ollama_base_url",
+            "OLLAMA_MODEL": "ollama_model",
+        }
+        for env_name, field_name in text_fields.items():
+            raw = os.environ.get(env_name)
+            if raw is not None and raw.strip() != "":
+                kwargs[field_name] = raw.strip()
         return cls(**kwargs)

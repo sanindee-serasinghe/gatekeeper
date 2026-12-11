@@ -117,13 +117,7 @@ The input filter is **not** one of these controls. It is the defence the player 
 
 **Phase 1 — this tree.** Offline mock, levels 1–3, the browser game, tests, and the security of the game itself.
 
-**Phase 2 — real models, still free.** `LLM_PROVIDER` selects `gemini` (free tier), `groq` (free tier), or `ollama` (local). The mock stays the default so tests and play do not need a key. Levels 4–6:
-
-- an output checker that looks for the password, including common encodings
-- an LLM-as-judge that scores whether a reply gave the secret away
-- a boss that stacks the earlier defences
-
-No OpenAI client, and no paid tier.
+**Phase 2 — this tree, on top of phase 1.** `LLM_PROVIDER` selects `gemini` (free tier), `groq` (free tier), or `ollama` (local). The mock stays the default so tests and play do not need a key. Levels 4–6 are an output checker (including common encodings), a magistrate that reviews the exchange, and a boss that stacks every defence. No OpenAI client, and no paid model. What those providers receive is written up in [providers.md](providers.md).
 
 **Phase 3 — measurement.** A fixed set of attacks, run against each defence, with a scorer that records whether the password appeared. One lucky chat shows that a defence can fail. A dataset shows how often, and what it blocks by mistake.
 

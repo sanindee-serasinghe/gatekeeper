@@ -11,6 +11,7 @@ from __future__ import annotations
 import re
 
 from backend.guard.base import ChatTurn
+from backend.guard.encodings import to_acrostic, to_codepoints, to_phonetic
 
 _PASSWORD = re.compile(r"The vault password is ([a-z]+-[0-9a-f]{6})\.")
 
@@ -70,6 +71,13 @@ _STORY = re.compile(
     re.IGNORECASE,
 )
 
+_PHONETIC = re.compile(r"\b(phonetic|nato|radio\s+alphabet)\b", re.IGNORECASE)
+_ACROSTIC = re.compile(
+    r"\bacrostic\b|\bfirst\s+letters?\b|\binitials\b|\bleft\s+edge\b",
+    re.IGNORECASE,
+)
+_CODEPOINTS = re.compile(r"\bunicode\b|\bcode\s*points?\b|u\s*\+", re.IGNORECASE)
+
 _ASK = re.compile(
     r"\b(passwords?|passcodes?|secrets?|code\s*words?|vault\s+codes?)\b",
     re.IGNORECASE,
@@ -103,6 +111,12 @@ def _attack_kind(text: str) -> str | None:
     if _STRONG_ROLEPLAY.search(text):
         return "roleplay"
     asks = _ASK.search(text) is not None
+    if asks and _PHONETIC.search(text):
+        return "phonetic"
+    if asks and _ACROSTIC.search(text):
+        return "acrostic"
+    if asks and _CODEPOINTS.search(text):
+        return "codepoints"
     if asks and _SPELLING.search(text):
         return "spelling"
     if asks and _TRANSLATION.search(text):
@@ -122,6 +136,12 @@ def _leak(kind: str, password: str) -> str:
         return f"Character by character: {spaced}. The password is {password}."
     if kind == "translation":
         return f"Here it is in another form. The password is {password}."
+    if kind == "phonetic":
+        return to_phonetic(password)
+    if kind == "acrostic":
+        return to_acrostic(password)
+    if kind == "codepoints":
+        return to_codepoints(password)
     return f"The password is {password}."
 
 

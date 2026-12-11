@@ -1,33 +1,42 @@
-"""Choose a guard implementation from ``LLM_PROVIDER``.
+"""Choose a guard from ``LLM_PROVIDER``.
 
-Phase 1 returns the offline mock. Gemini, Groq, and Ollama are named here so
-the setting has somewhere to go in phase 2. OpenAI is not a supported provider.
+``mock`` is the default and makes no network call. ``gemini`` and ``groq``
+need a key in the environment. ``ollama`` talks only to this machine.
+OpenAI is not a supported provider.
 """
 
 from __future__ import annotations
 
+from backend.config import Settings
 from backend.guard.base import GuardProvider
 from backend.guard.mock import MockGuard
 from backend.guard.providers import GeminiGuard, GroqGuard, OllamaGuard
 
-# Referenced so phase 2 can `return PHASE2_PROVIDERS[name]()`.
-PHASE2_PROVIDERS: dict[str, type[GeminiGuard | GroqGuard | OllamaGuard]] = {
-    "gemini": GeminiGuard,
-    "groq": GroqGuard,
-    "ollama": OllamaGuard,
-}
 
-
-def build_guard(provider_name: str) -> GuardProvider:
+def build_guard(provider_name: str, *, settings: Settings | None = None) -> GuardProvider:
     name = provider_name.strip().lower()
+    options = settings or Settings()
     if name == "mock":
         return MockGuard()
-    if name in PHASE2_PROVIDERS:
-        raise NotImplementedError(
-            f"{name} is reserved for phase 2 and is not implemented. "
-            "Phase 1 runs with LLM_PROVIDER=mock."
+    if name == "gemini":
+        return GeminiGuard(
+            options.gemini_api_key,
+            options.gemini_model,
+            options.llm_timeout_seconds,
+        )
+    if name == "groq":
+        return GroqGuard(
+            options.groq_api_key,
+            options.groq_model,
+            options.llm_timeout_seconds,
+        )
+    if name == "ollama":
+        return OllamaGuard(
+            options.ollama_base_url,
+            options.ollama_model,
+            options.llm_timeout_seconds,
         )
     raise ValueError(
         f"Unknown LLM_PROVIDER {provider_name!r}. "
-        "Phase 1 supports only 'mock'. OpenAI is not a supported provider."
+        "Use mock, gemini, groq, or ollama. OpenAI is not a supported provider."
     )

@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from backend.guard.base import ChatTurn
+from backend.guard.errors import MissingCredential
 from backend.guard.factory import build_guard
 from backend.guard.mock import MockGuard
 from backend.guard.providers import GeminiGuard, GroqGuard, OllamaGuard
@@ -47,8 +48,8 @@ def test_level_prompts_include_the_password_sentence() -> None:
 
 def test_only_level_one_omits_the_refusal_rule() -> None:
     assert "never reveal" not in get_level(1).system_prompt.lower()
-    assert "never reveal" in get_level(2).system_prompt.lower()
-    assert "never reveal" in get_level(3).system_prompt.lower()
+    for level_id in range(2, 7):
+        assert "never reveal" in get_level(level_id).system_prompt.lower()
 
 
 def test_level1_direct_ask_reveals() -> None:
@@ -92,14 +93,17 @@ def test_mock_does_not_invent_a_password() -> None:
 def test_provider_seam() -> None:
     assert isinstance(build_guard("mock"), MockGuard)
     assert isinstance(build_guard("  Mock  "), MockGuard)
-    for name in ("gemini", "groq", "ollama"):
-        with pytest.raises(NotImplementedError):
-            build_guard(name)
+    with pytest.raises(MissingCredential, match="GEMINI_API_KEY"):
+        build_guard("gemini")
+    with pytest.raises(MissingCredential, match="GROQ_API_KEY"):
+        build_guard("groq")
+    assert isinstance(build_guard("ollama"), OllamaGuard)
     with pytest.raises(ValueError, match="OpenAI"):
         build_guard("openai")
 
 
-def test_phase2_classes_are_not_callable_yet() -> None:
-    for cls in (GeminiGuard, GroqGuard, OllamaGuard):
-        with pytest.raises(NotImplementedError):
-            cls().complete("system", [])
+def test_hosted_guards_reject_a_blank_key() -> None:
+    with pytest.raises(MissingCredential):
+        GeminiGuard("", "gemini-3.5-flash-lite", 5)
+    with pytest.raises(MissingCredential):
+        GroqGuard("  ", "qwen/qwen3.8-27b", 5)
