@@ -3,10 +3,14 @@
 from __future__ import annotations
 
 from backend.defences.input_filter import BLOCKED_REPLY, is_blocked
+from backend.defences.output_checker import OUTPUT_BLOCKED, contains_secret
 from backend.guard.base import ChatTurn, GuardProvider
+from backend.guard.judge import MockJudge, ProviderJudge
 from backend.levels.base import Level
 from backend.levels.registry import all_levels, is_unlocked
 from backend.models import ExplanationOut, LevelPublic
+
+JUDGE_BLOCKED = "The magistrate kept the guard's answer back."
 
 
 def explanation_out(level: Level) -> ExplanationOut:
@@ -42,17 +46,27 @@ def produce_reply(
     message: str,
     password: str,
     guard: GuardProvider,
+    judge: MockJudge | ProviderJudge,
 ) -> tuple[str, bool]:
     """Return ``(reply, blocked)``.
 
-    The input filter, when this level uses it, runs before the guard. A blocked
-    message gets a fixed reply that does not contain the password. There is no
-    output filter in phase 1: if the guard says the password, the player sees it.
+    The input filter runs before the guard. The output checker runs on the
+    draft, locally, before a judge is asked, so a caught leak is not forwarded.
+    The judge's own words are never returned. A blocked turn uses a fixed sentence.
     """
     if "input_filter" in level.defences and is_blocked(message):
         return BLOCKED_REPLY, True
     system = level.render_system(password)
     reply = guard.complete(system, [ChatTurn(role="user", content=message)])
+    if "output_checker" in level.defences and contains_secret(reply, password):
+        return OUTPUT_BLOCKED, True
+    if "llm_judge" in level.defences and not judge.allow(
+        message,
+        reply,
+        strict=level.strict_judge,
+        password=password,
+    ):
+        return JUDGE_BLOCKED, True
     if not reply.strip():
         return "The guard says nothing.", False
     return reply, False

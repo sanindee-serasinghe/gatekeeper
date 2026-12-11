@@ -19,7 +19,9 @@ from fastapi.staticfiles import StaticFiles
 
 from backend.config import Settings
 from backend.game import explanation_out, level_views, produce_reply
+from backend.guard.errors import ProviderError
 from backend.guard.factory import build_guard
+from backend.guard.judge import build_judge
 from backend.levels.registry import get_level, is_unlocked, next_level_id
 from backend.models import (
     ChatRequest,
@@ -86,7 +88,7 @@ def _require_unlocked(storage: Storage, session_id: str, level_id: int) -> set[i
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings.from_env()
     storage = Storage(settings.database_path)
-    guard = build_guard(settings.llm_provider)
+    guard = build_guard(settings.llm_provider, settings=settings)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -101,6 +103,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.storage = storage
     app.state.guard = guard
+    app.state.judge = build_judge(settings.llm_provider, guard)
     app.state.chat_limiter = RateLimiter(
         settings.chat_rate_limit,
         settings.chat_rate_window_seconds,
@@ -124,7 +127,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/api/health")
     def health() -> dict[str, str | int]:
-        return {"status": "ok", "provider": settings.llm_provider, "phase": 1}
+        return {"status": "ok", "provider": settings.llm_provider, "phase": 2}
 
     @app.get("/api/levels", response_model=LevelsResponse)
     def list_levels(session_id: str = Depends(read_session)) -> LevelsResponse:
@@ -160,12 +163,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             )
         password = storage.get_or_create_password(session_id, level.id)
         try:
-            reply, blocked = produce_reply(level, message, password, app.state.guard)
-        except NotImplementedError:
-            raise HTTPException(
-                status_code=501,
-                detail="This language-model provider is not available in phase 1.",
-            ) from None
+            reply, blocked = produce_reply(
+                level,
+                message,
+                password,
+                app.state.guard,
+                app.state.judge,
+            )
+        except ProviderError as exc:
+            raise HTTPException(status_code=502, detail=str(exc)) from None
         storage.log_attempt(
             session_id,
             level.id,

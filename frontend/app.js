@@ -25,6 +25,8 @@ const statusLine = document.querySelector("#status");
 const DEFENCE_LABELS = {
   system_prompt: "system prompt",
   input_filter: "input filter",
+  output_checker: "output checker",
+  llm_judge: "magistrate",
 };
 
 const state = {

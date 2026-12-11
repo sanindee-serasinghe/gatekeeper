@@ -34,6 +34,7 @@ class Level:
     defences: tuple[str, ...]
     system_prompt: str
     explanation: Explanation
+    strict_judge: bool = False
 
     def render_system(self, password: str) -> str:
         if "{password}" not in self.system_prompt:
