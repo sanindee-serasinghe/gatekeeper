@@ -21,14 +21,16 @@ def generate_password() -> str:
     return f"{secrets.choice(_WORDS)}-{secrets.token_hex(3)}"
 
 
-# Used only to give both sides of a comparison the same length. Not stored.
-_COMPARE_KEY = secrets.token_bytes(32)
+# Guess requests are rejected above this size. Packing to a fixed width keeps
+# compare_digest off its length fast-path without hashing the password.
+_COMPARE_WIDTH = 256
 
 
-def _tag(value: str) -> bytes:
-    # codeql[py/weak-sensitive-data-hashing]: not a stored password hash.
-    # The tag only gives compare_digest two equal-length inputs, then it is discarded.
-    return hmac.new(_COMPARE_KEY, value.encode("utf-8"), "sha256").digest()
+def _pack(value: str) -> bytes:
+    raw = value.encode("utf-8")
+    too_long = 1 if len(raw) > _COMPARE_WIDTH else 0
+    clipped = raw[:_COMPARE_WIDTH]
+    return bytes([too_long]) + len(raw).to_bytes(4, "big") + clipped.ljust(_COMPARE_WIDTH, b"\0")
 
 
 def secrets_equal(provided: str, expected: str) -> bool:
@@ -36,11 +38,11 @@ def secrets_equal(provided: str, expected: str) -> bool:
 
     ``hmac.compare_digest`` is constant-time for equal-length inputs, but it
     returns immediately when the lengths differ, which would reveal how long
-    the password is. A MAC of each side is always 32 bytes, so the comparison
-    does not depend on that length. The tag is discarded. This is not a
-    password hash and it is not written to the database.
+    the password is. Both sides are packed to the same width, with the real
+    length stored in the prefix, so a shorter guess cannot match a longer
+    password that merely starts the same way. Nothing is hashed or stored.
     """
-    return hmac.compare_digest(_tag(provided), _tag(expected))
+    return hmac.compare_digest(_pack(provided), _pack(expected))
 
 
 class RateLimiter:

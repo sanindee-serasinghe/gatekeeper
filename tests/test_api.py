@@ -182,7 +182,7 @@ def test_guess_uses_compare_digest(client: TestClient, monkeypatch: pytest.Monke
 
     def wrapped(left: bytes, right: bytes) -> bool:
         seen["calls"] += 1
-        assert len(left) == len(right) == 32
+        assert len(left) == len(right) == 261
         return real(left, right)
 
     monkeypatch.setattr("backend.security.hmac.compare_digest", wrapped)

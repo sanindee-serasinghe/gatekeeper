@@ -17,6 +17,8 @@ def test_secrets_equal_matches_only_the_same_string() -> None:
     assert secrets_equal("cedar-abc123", "cedar-abc124") is False
     assert secrets_equal("short", "cedar-abc123") is False
     assert secrets_equal("", "cedar-abc123") is False
+    assert secrets_equal("ab", "ab\x00") is False
+    assert secrets_equal("ab", "ab ") is False
 
 
 def test_comparison_uses_compare_digest_on_fixed_length_digests(monkeypatch) -> None:
@@ -30,7 +32,7 @@ def test_comparison_uses_compare_digest_on_fixed_length_digests(monkeypatch) -> 
     monkeypatch.setattr("backend.security.hmac.compare_digest", wrapped)
     assert secrets_equal("nope", "cedar-abc123") is False
     assert secrets_equal("cedar-abc123", "cedar-abc123") is True
-    assert seen == [(32, 32), (32, 32)]
+    assert seen == [(261, 261), (261, 261)]
 
 
 def test_rate_limiter_slides_the_window() -> None:
