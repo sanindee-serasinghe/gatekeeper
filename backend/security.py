@@ -26,6 +26,8 @@ _COMPARE_KEY = secrets.token_bytes(32)
 
 
 def _tag(value: str) -> bytes:
+    # codeql[py/weak-sensitive-data-hashing]: not a stored password hash.
+    # The tag only gives compare_digest two equal-length inputs, then it is discarded.
     return hmac.new(_COMPARE_KEY, value.encode("utf-8"), "sha256").digest()
 
 
